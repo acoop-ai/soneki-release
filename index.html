@@ -164,6 +164,12 @@
   .uprow .st{width:18px;text-align:center;} .uprow .x{margin-left:auto;cursor:pointer;color:#94a3b8;}
   /* 画面ぜんたいの幕（ログイン・アップロード）にハチ: 幕はすぐ掛け、ハチの札は 0.3 秒を超えてから */
   #busyOverlay .bcard.mb{padding:10px 18px 10px 10px;text-align:left;min-width:0;} #busyOverlay .bcard.mb:empty{display:none;}
+  /* 待ち・やり直しのカードの置き場（12-02a）: 置いた場所の真ん中に寄せる（12-01a は箱の頭に左寄せ＝左上に出ていた）。
+     カードが出るまで（0.3 秒）は高さ 0＝すぐ終わる読み込みで空の場所が開かない。画面ぜんたい（#app）は画面の高さの真ん中、グラフの所は 280px の真ん中 */
+  .wait-place{display:flex;align-items:center;justify-content:center;padding:16px;min-height:280px;}
+  .wait-place.page{min-height:min(60vh,520px);}
+  .wait-place:empty{min-height:0;padding:0;}
+  .wait-place .mb-wait,.wait-place .mb-err{text-align:left;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.08);max-width:min(560px,100%);}
   /* 取り込みの進み具合（12-01a）: 済んだ段＝緑の ✓・いまの段＝太字（上でハチが飛ぶ）・まだの段＝灰色の ○・止まった段＝赤の ✕ */
   .ipnow{border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin:4px 0 6px;background:#f8fafc;}
   .ipline{font-size:14px;color:#334155;margin:2px 0;} .ipline.warn{color:#92400e;font-weight:700;}
@@ -186,7 +192,7 @@
 <body>
 <header>
   <span class="logo">AC</span>
-  <div><h1>部門損益 可視化 <span class="sub">DeptProfit・build soneki-web-2026-12-01a<span id="apiBuild"></span></span></h1></div>
+  <div><h1>部門損益 可視化 <span class="sub">DeptProfit・build soneki-web-2026-12-02a<span id="apiBuild"></span></span></h1></div>
   <span class="user" id="user"></span>
   <button class="btn ghelp" onclick="openGuide()" title="部門損益利用ガイド（このシステムの使い方）"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M2 3h5a2 2 0 0 1 2 2v9a1.5 1.5 0 0 0-1.5-1.5H2zM14 3H9a2 2 0 0 0-2 2v9a1.5 1.5 0 0 1 1.5-1.5H14z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>利用ガイド</button>
 </header>
@@ -290,20 +296,29 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const MB=window.Mitsubachi||null;
 const GIVE_UP_MS=30000;
 const isTimeout_=e=>!!(e && e.code==="TIMEOUT");
+/* 置き場: 置いた場所を空にして、真ん中に寄せる箱（.wait-place）を1つ入れる。inline＝行の中の札（取り込みの段の頭）は寄せない */
+function placeIn_(host, inline){
+  host.textContent="";
+  if(inline) return host;
+  const p=document.createElement("div"); p.className="wait-place"+(host.id==="app"?" page":""); host.appendChild(p);
+  return p;
+}
 function waitIn_(host, text, o){
   if(!host) return { stage(){}, end(){} };
-  host.textContent="";
-  if(MB) return MB.wait(host, Object.assign({ text }, o||{}));
-  const n=document.createElement("div"); n.className="note"; n.textContent=text; host.appendChild(n);
-  return { stage(t){ n.textContent=t; }, end(){ n.remove(); } };
+  const opt=Object.assign({}, o||{}); const inline=!!opt.inline; delete opt.inline;
+  const box=placeIn_(host, inline);
+  const drop=()=>{ if(box!==host) box.remove(); };
+  if(MB){ const h=MB.wait(box, Object.assign({ text }, opt)); return { stage(t){ h.stage(t); }, end(){ h.end(); drop(); } }; }
+  const n=document.createElement("div"); n.className="note"; n.textContent=text; box.appendChild(n);
+  return { stage(t){ n.textContent=t; }, end(){ n.remove(); drop(); } };
 }
 /* やり直せば直る失敗（通信・30 秒の見切り）だけ。人が直す失敗（権限・データが無い）は、今までの原因カードのまま */
 function retryIn_(host, title, text, onRetry){
   if(!host) return;
-  host.textContent="";
-  if(MB){ MB.error(host, { title, text, retryLabel:"もう一度", onRetry }); return; }
-  host.innerHTML=`<div class="alertcard warn" role="alert"><span class="t">⚠️ ${esc(title)}</span><div>${esc(text)}</div><button class="btn">もう一度</button></div>`;
-  host.querySelector("button").onclick=onRetry;
+  const box=placeIn_(host, false);
+  if(MB){ MB.error(box, { title, text, retryLabel:"もう一度", onRetry }); return; }
+  box.innerHTML=`<div class="alertcard warn" role="alert"><span class="t">⚠️ ${esc(title)}</span><div>${esc(text)}</div><button class="btn">もう一度</button></div>`;
+  box.querySelector("button").onclick=onRetry;
 }
 
 /* ── データ取得: デモ=同梱demo/ ／ 本番=GAS getJson ／ ローカル=outbox_mirror。ms＞0 で、その秒数で見切る ── */
@@ -1548,7 +1563,7 @@ function ipTrackRender_(tr){
   }else{
     const cap={ wait:"本部 PC が受け取るのを待っています", build:"本部 PC が図のデータを作っています", send:"画面へ送っています（1〜2 分）" }[k];
     if(!IP.bee || !head.querySelector(".mb-wait, .note")){
-      head.textContent=""; IP.bee=waitIn_(head, cap, { delay:0, slowMs:15*60000, slowText:"いつもより時間がかかっています" }); IP.beeText=cap;
+      head.textContent=""; IP.bee=waitIn_(head, cap, { inline:true, delay:0, slowMs:15*60000, slowText:"いつもより時間がかかっています" }); IP.beeText=cap;
     }else if(IP.beeText!==cap){ IP.bee.stage(cap); IP.beeText=cap; }
   }
   // 段の一覧

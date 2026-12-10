@@ -8,7 +8,7 @@
 <title>部門損益 可視化</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <!-- 待ちのハチ（共通の部品 _共通\ミツバチ の写し。make_copies.py が書く・手で直さない。画面の css より先） -->
-<link rel="stylesheet" href="mitsubachi.css?v=0.4.0">
+<link rel="stylesheet" href="mitsubachi.css?v=0.4.1">
 <style>
   :root{ --border:#e2e8f0; --muted:#64748b; --fg:#0f172a; --sky50:#f0f9ff; --sky100:#e0f2fe; --sky700:#0369a1; --sky800:#075985; --amber:#b45309;
          /* 待ちのハチの色は、この画面の言葉を借りる */
@@ -33,6 +33,7 @@
   select{font-size:13px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:#fff;}
   .lb{font-size:11px;color:var(--muted);}
   .note{color:var(--muted);font-size:13px;padding:14px;}
+  .ai-credit{font-size:11px;color:var(--muted);text-align:right;margin:18px 12px 8px;}
   .err{color:#b91c1c;font-size:13px;padding:14px;border:1px solid #fecaca;border-radius:10px;background:#fef2f2;white-space:pre-wrap;}
   /* 表示できない時の原因カード（エラーが起きた画面にだけ出す・確認コードで管理者へ連絡できるように） */
   .alertcard{border:1px solid #fecaca;background:#fef2f2;color:#7f1d1d;border-radius:12px;padding:12px 16px;margin:8px 0;font-size:13px;line-height:1.75;}
@@ -196,6 +197,7 @@
           max-height:calc(100vh - 232px);min-height:280px;--mb-place-min:min(50vh,420px);}
   .ktwrap>.alertcard{margin:12px;}
   .ktpane.off{content-visibility:hidden;}   /* 見ていない表は、描いたまま隠す（戻すときに並べ直さない） */
+  .ktpane.off.warm{content-visibility:visible;position:absolute;left:-100000px;top:0;visibility:hidden;}   /* 先に作った表を、見えない所で一度だけ並べる */
   table.xl{border-collapse:separate;border-spacing:0;table-layout:fixed;background:#fff;color:#000;font-family:"ＭＳ Ｐゴシック","MS PGothic","Yu Gothic UI","Meiryo",sans-serif;line-height:1.15;}
   table.xl td{padding:0 3px;white-space:nowrap;overflow:hidden;box-sizing:border-box;}
   table.xl td.ov{overflow:visible;position:relative;}
@@ -213,15 +215,16 @@
 <body>
 <header>
   <span class="logo">AC</span>
-  <div><h1>部門損益 可視化 <span class="sub">DeptProfit・build soneki-web-2026-12-09a<span id="apiBuild"></span></span></h1></div>
+  <div><h1>部門損益 可視化 <span class="sub">DeptProfit・build soneki-web-2026-12-10a<span id="apiBuild"></span></span></h1></div>
   <span class="user" id="user"></span>
   <button class="btn ghelp" onclick="openGuide()" title="部門損益利用ガイド（このシステムの使い方）"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M2 3h5a2 2 0 0 1 2 2v9a1.5 1.5 0 0 0-1.5-1.5H2zM14 3H9a2 2 0 0 0-2 2v9a1.5 1.5 0 0 1 1.5-1.5H14z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>利用ガイド</button>
 </header>
 <div class="page" id="page">
 <main id="app"><div class="note" id="bootNote">読み込み中…</div></main>
+<p class="ai-credit">生成物の作成にAIを利用しています。</p>
 </div>
 <!-- 待ちのハチの部品。画面の台本（下）が開いてすぐ使うので、defer を付けずに先に読む -->
-<script src="mitsubachi.js?v=0.4.0"></script>
+<script src="mitsubachi.js?v=0.4.1"></script>
 
 <script>
 "use strict";
@@ -423,6 +426,11 @@ function storeNotes_(){
 function stopBanner_(){
   const c=S.check; if(!c || c.status!=="stopped") return "";
   const det=(c.details||[]).slice(0,3).join("\n");
+  if(c.from==="部門損益転記"){   // 当年度の本を受け取れなかった（窓口の1分ごとの係）
+    const code=["E01", String(c.checked_at||"").replace(/\D/g,"").slice(0,12)].filter(Boolean).join("/")+` (${buildId_()})`;
+    return alertCard_("err", code, "部門損益転記の本を受け取れていません",
+      `${c.checked_at||""} に受け取れませんでした。当年度の数は、前に受け取った数（${(S.meta.live&&S.meta.live.built_at)||"—"}）のまま出しています。\n理由: ${c.reason||"不明"}${det?"\n"+det:""}\n部門損益転記で、その月の本を直して入れ直すと、1〜2 分で自動で入れ替わります。`);
+  }
   return alertCard_("err", ["E01", String(c.checked_at||"").replace(/\D/g,"").slice(0,12)].filter(Boolean).join("/")+` (${buildId_()})`, "最新データの取込が止まっています",
     `${c.checked_at||""} の取込が止まりました。表示中のデータは ${S.meta.generated_at||"前回の取込"} 時点のものです。\n理由: ${c.reason||"不明"}${det?"\n"+det:""}`);
 }
@@ -667,7 +675,9 @@ function renderScopeChips_(){
     const l=scopeLabel_();
     chips=`<span class="chip a">${esc(l.area)}</span><span class="chip s">${esc(l.store)}</span><span class="chip d">${esc(l.dept)}</span>`;
   }
-  c.innerHTML=chips+(S.meta.generated_at?`<span class="chip">データ更新: ${esc(S.meta.generated_at)}</span>`:"");
+  const lvf=lvLast_(S.meta.live);   // 当年度を転記の本から受け取っているときは、受け取った時刻と本の月
+  c.innerHTML=chips+(lvf ? `<span class="chip" title="当年度の数は、部門損益転記の本から 1〜2 分ごとに自動で入ります">データ更新: ${esc(S.meta.live.built_at)}（転記の本 ${esc(lvf.month)}）</span>`
+    : S.meta.generated_at?`<span class="chip">データ更新: ${esc(S.meta.generated_at)}</span>`:"");
 }
 
 /* ── v1 チャート（自前SVG: 売上・粗利=棒／粗利率=折線／前年ゴースト） ── */
@@ -1356,7 +1366,7 @@ function renderDataManage_(){
     `<div class="dmcard">`+
     `<div class="ipnow" id="dmNow" aria-live="polite"></div>`+
     `<p class="lb">Excel を本部 PC へ送ります。アップロードすると、ふつう 10 分ほどで分析の画面に出ます（アップロードのボタンのすぐ下に、進み具合が出ます）。</p>`+
-    dmZone_("loss","① 損益実績Excel（部門損益検討表）","上げた1冊に入っている月（シート「2026.4」〜「2026.10」など）が、すべてその中身に入れ替わります。毎月でも、何か月分かまとめてでも、最新の1冊だけで足ります。")+
+    dmZone_("loss","① 損益実績Excel（部門損益検討表）","当年度の数は、部門損益転記から自動で入ります（ここで上げる必要はありません）。前の年度の数を直すときだけ使います。上げた1冊に入っている前の年度の月が、その中身に入れ替わります。")+
     dmZone_("budget","② 年度予算Excel（例: 2025年度予算（北関東）.xlsx）","エリア別の年度予算。")+
     `<div style="margin-top:14px"><button class="btn primary" id="dmUpBtn" onclick="dmUpload_()">選択したファイルをアップロード</button> <span id="dmMsg" class="lb"></span></div>`+
     `<div class="iptrack" id="dmTrack" aria-live="polite"></div>`+
@@ -1364,6 +1374,7 @@ function renderDataManage_(){
     `</div>`;
   dmRenderQ_();
   if(!IP.T) IP.T=ipLoad_();   // 前に上げた分の追いかけ（開き直しても続きから）
+  if(!IP.busy) IP.meta=null;  // 開くたびに meta も読み直す（当年度は 1〜2 分ごとに変わる）
   renderIp_();
   ipRead_();                  // 開いたら1回読む（追いかけている間は、そのあと 30 秒ごと）
 }
@@ -1530,35 +1541,52 @@ function ktShow_(){
   ktDraw_();
 }
 function ktPick_(month, kind){ if(month) S.ktSel.month=month; if(kind) S.ktSel.kind=kind; ktShow_(); }
-/* 表を描く。一度描いたシートは隠して取っておく（戻すときは描き直さない）。大きい表は 80 行を先に出し、残りは 120 行ずつ足す */
+/* シートの表を作り、隠して置く（.off）。一度作ったシートは取っておく（戻すときは作り直さない）。hold＝大きい表は 80 行だけ先に入れ、残りは見せてから 120 行ずつ足す */
+function ktBuild_(name, hold){
+  const k=S.kt, w=$("ktwrap"); if(!k||!k.wb||!w) return null;
+  if(k.panes[name]) return k.panes[name];
+  if(!(name in k.ids)) k.ids[name]=Object.keys(k.ids).length;
+  const pre="kv"+k.ids[name];
+  if(!k.models[name]){
+    const m=k.wb.model(name), merges=[], re=/<mergeCell\b[^>]*ref="([^"]+)"/g; let g;
+    while((g=re.exec(m.tail))) merges.push(k.lib.X.rangeOf(g[1]));
+    k.models[name]=k.lib.V.sheetModel({ styles:k.wb.book.styles, sst:k.wb.book.sst, files:k.wb.book.files, sheets:[{ name, sheet:m, merges }] }, 0);
+  }
+  const tb=k.lib.V.toDom(k.models[name], pre);
+  const pane=document.createElement("div"); pane.className="ktpane off"; pane.appendChild(tb); k.panes[name]=pane;
+  k.css[name]=k.lib.V.cssOf(k.models[name], pre);
+  if(!ktStyle){ ktStyle=document.createElement("style"); document.head.appendChild(ktStyle); }
+  const css=Object.keys(k.css).map(x=>k.css[x]).join("\n"); if(ktStyle.textContent!==css) ktStyle.textContent=css;
+  if(hold) tb.__rest=ktHoldBack_(tb);
+  tb.__unfit=true;   // 字の収まりは、見せるときに測る（隠した表は測れない）
+  w.appendChild(pane);
+  return pane;
+}
+/* 表を見せる。空いた時間に、対のシート（単月なら累計・累計なら単月）を先に作っておく＝押したときは見せるだけ */
 function ktDraw_(){
   const k=S.kt, w=$("ktwrap"), name=ktSheetName_(); if(!k||!w||!k.wb) return;
   const t0=performance.now();
   const left=w.scrollLeft, top=w.scrollTop, wasTable=!!w.querySelector(".ktpane:not(.off)");
-  if(!(name in k.ids)) k.ids[name]=Object.keys(k.ids).length;
-  const pre="kv"+k.ids[name];
-  let pane=k.panes[name], fresh=!pane;
-  if(fresh){
-    if(!k.models[name]){
-      const m=k.wb.model(name), merges=[], re=/<mergeCell\b[^>]*ref="([^"]+)"/g; let g;
-      while((g=re.exec(m.tail))) merges.push(k.lib.X.rangeOf(g[1]));
-      k.models[name]=k.lib.V.sheetModel({ styles:k.wb.book.styles, sst:k.wb.book.sst, files:k.wb.book.files, sheets:[{ name, sheet:m, merges }] }, 0);
-    }
-    const tb=k.lib.V.toDom(k.models[name], pre);
-    pane=document.createElement("div"); pane.className="ktpane"; pane.appendChild(tb); k.panes[name]=pane;
-    k.css[name]=k.lib.V.cssOf(k.models[name], pre);
-    if(!ktStyle){ ktStyle=document.createElement("style"); document.head.appendChild(ktStyle); }
-    const css=Object.keys(k.css).map(x=>k.css[x]).join("\n"); if(ktStyle.textContent!==css) ktStyle.textContent=css;
-    if(!(wasTable && top>0)) tb.__rest=ktHoldBack_(tb);   // 前の表で下の方を見ていたときは、同じ所を出すため全部を一度に描く
-  }
+  const keep=wasTable && top>0;   // 前の表で下の方を見ていたときは、同じ所を出すため全部を一度に入れる
+  const pane=ktBuild_(name, !keep), table=pane.firstChild;
+  if(keep && table.__unfit && table.__rest){ table.tBodies[0].appendChild(table.__rest); table.__rest=null; }
   [...w.childNodes].forEach(n=>{ if(!(n.classList && n.classList.contains("ktpane"))) n.remove(); });
   Object.keys(k.panes).forEach(x=>{ const p=k.panes[x]; if(p.parentNode!==w) w.appendChild(p); p.classList.toggle("off", x!==name); });
   if(wasTable){ w.scrollLeft=left; w.scrollTop=top; }   // 単月と累計を替えても、同じ所を見比べる
-  const table=pane.firstChild;
-  if(fresh) ktFit_(table);
+  if(table.__unfit){ table.__unfit=false; ktFit_(table); }
   ktFitFreeze_();
   ktFeed_(table, pane, name);
   window.__ktShown={ name, at:performance.now(), draw:Math.round(performance.now()-t0) };   // 速さを測る道具が読む
+  const pair=/累計$/.test(name)?name.replace(/累計$/,""):name+"累計";
+  if(!k.panes[pair] && k.names.indexOf(pair)>=0){
+    const run=()=>{
+      if(S.kt!==k || S.view!=="kt" || k.panes[pair]) return;
+      const p=ktBuild_(pair, true), t=p&&p.firstChild; if(!t) return;
+      p.classList.add("warm"); void p.offsetHeight;   // 見えない所で一度並べる（隠しても並べた形は残る＝押したときは見せるだけ）
+      t.__unfit=false; ktFit_(t); p.classList.remove("warm");
+    };
+    if(window.requestIdleCallback) requestIdleCallback(run, { timeout:3000 }); else setTimeout(run, 500);
+  }
 }
 /* 固定した左の列の幅が枠の 6 割を超えるとき（スマホ）は固定を外す。幅が変わったら決め直す */
 function ktFitFreeze_(){
@@ -1634,7 +1662,7 @@ function ktDownload_(){
    追いかけは端末に覚える（開き直しても続きから・3 時間で捨てる。覚えられない端末でも、開いている間は動く）。
    画面に出たら、分析の画面の meta と data_check を新しい物に替える（もどったときに新しい月が選べる）。 */
 const IP_KEY="soneki_intake_v1", IP_POLL_MS=30000, IP_BUILD_AFTER_MS=5.5*60000, IP_LATE_MS=20*60000, IP_KEEP_MS=3*3600000, IP_QUIET_MS=30*60000;
-const IP={ T:null, st:null, meta:null, dc:null, busy:false, err:"", readAt:0, timer:0, bee:null, beeText:"" };
+const IP={ T:null, st:null, meta:null, dc:null, busy:false, err:"", readAt:0, metaAt:0, timer:0, bee:null, beeText:"" };
 function ipLoad_(){ try{ const o=JSON.parse(localStorage.getItem(IP_KEY)||"null"); if(o && typeof o.at==="string" && Array.isArray(o.names) && Date.now()-Number(o.t)<IP_KEEP_MS) return o; }catch(e){} return null; }
 function ipSave_(){ try{ if(IP.T) localStorage.setItem(IP_KEY, JSON.stringify(IP.T)); else localStorage.removeItem(IP_KEY); }catch(e){} }
 /* 本部 PC の時刻の字 "2026-12-01 11:41:22" → 端末の時計の数（経過を出すだけに使う） */
@@ -1645,6 +1673,8 @@ function hm_(s){
   const d=new Date(), today=(+m[1]===d.getFullYear() && +m[2]===d.getMonth()+1 && +m[3]===d.getDate());
   return today ? `${m[4]}:${m[5]}` : `${+m[2]}/${+m[3]} ${m[4]}:${m[5]}`;
 }
+/* 当年度の受け取り（meta.live）の、いちばん新しい年度の本 { month, ver } */
+function lvLast_(lv){ const f=lv&&lv.fys||{}, k=Object.keys(f).sort(); return k.length ? f[k[k.length-1]] : null; }
 function hmMs_(ms){ const d=new Date(ms); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
 const ymJa_=ym=>`${String(ym).slice(0,4)}年${+String(ym).slice(4)}月`;
 /* 月の並び: 同じ年は年を1回だけ「2026年7月・8月・9月」／年をまたぐと「2026年12月・2027年1月」 */
@@ -1707,12 +1737,15 @@ async function ipRead_(){
     // 1回目は3本を同時に。2回目からは status.json だけを読み、本部 PC の回が変わったとき（checked_at が変わった）だけ meta・data_check も読む
     //（本部 PC の回は 5 分ごと＝30 秒ごとの読み直しは、ほとんど1本で済む）
     const metaToo=!IP.meta;
-    const [st, mt, dc]=await Promise.all([ loadJson("status.json", GIVE_UP_MS),
+    let stErr=null;   // 本部 PC の status.json が読めなくても、meta（当年度の受け取りの様子）は出す
+    const [st, mt, dc]=await Promise.all([ loadJson("status.json", GIVE_UP_MS).catch(e=>{ stErr=e; return null; }),
       metaToo ? loadJson("meta.json", GIVE_UP_MS) : null, metaToo ? loadJson("data_check.json", GIVE_UP_MS).catch(()=>null) : null ]);
-    IP.st=st; if(metaToo){ IP.meta=mt; IP.dc=dc; IP.metaChk=String(st&&st.checked_at||""); }
+    if(metaToo){ IP.meta=mt; IP.dc=dc; IP.metaChk=String(st&&st.checked_at||""); IP.metaAt=Date.now(); }
+    if(stErr) throw stErr;
+    IP.st=st;
     if(!metaToo && String(st&&st.checked_at||"")!==IP.metaChk){
       const [m2, d2]=await Promise.all([ loadJson("meta.json", GIVE_UP_MS), loadJson("data_check.json", GIVE_UP_MS).catch(()=>null) ]);
-      IP.meta=m2; IP.dc=d2; IP.metaChk=String(st&&st.checked_at||"");
+      IP.meta=m2; IP.dc=d2; IP.metaChk=String(st&&st.checked_at||""); IP.metaAt=Date.now();
     }
     IP.err=""; IP.readAt=Date.now();
   }catch(e){
@@ -1757,6 +1790,12 @@ function ipNowHtml_(){
   }
   const last=((m&&m.months)||[]).slice(-1)[0], made=hm_(m&&m.generated_at);
   let h=`<div class="ipline">いま画面に出ているのは <b>${last?esc(ymJa_(last)):"—"}まで</b>${made?`（${esc(made)} に作成）`:""}</div>`;
+  const lv=(IP.meta||m||{}).live, lvf=lvLast_(lv);   // 当年度: 転記の本から受け取っている様子（いちばん新しく読んだ meta で）
+  if(lvf){
+    h+=`<div class="ipline">当年度は、部門損益転記の本 <b>${esc(lvf.month)}（版 ${esc(lvf.ver)}）</b>から自動で受け取っています（${esc(hm_(lv.built_at))} に受け取り・1〜2 分ごとに確かめます）。</div>`;
+    if(lv.error) h+=`<div class="ipline warn">⚠️ 部門損益転記の本 ${esc(lv.error.book)} を受け取れませんでした。当年度は前の数のままです。理由: ${esc(lv.error.text)}</div>`;
+    else if(IP.meta && !(IP.metaAt-hqMs_(lv.seen)<5*60000)) h+=`<div class="ipline warn">⚠️ 1分ごとの受け取りが${lv.seen?` ${esc(hm_(lv.seen))} から`:""}動いていません。窓口のトリガー（liveTick・1分おき）を確かめてください。</div>`;
+  }
   if(st){
     const age=Date.now()-hqMs_(st.checked_at);
     if(st.idle===false && !(IP.T && ipMineRun_(IP.T, st))){   // だれかが上げた分（自分の分は、ボタンの下の段で出す）
@@ -1772,7 +1811,8 @@ function ipNowHtml_(){
       h+=`<div class="ipline lb">本部 PC は 5 分ごとに、アップロードを取りに行きます（最後に確かめた時刻 ${esc(hm_(st.checked_at))}）。</div>`;
     }
   }
-  if(IP.err && st) h+=`<div class="ipline lb">いまは読み直せませんでした（${esc(IP.err)}）。30 秒後にもう一度読みます。</div>`;
+  if(IP.err && !st) h+=`<div class="ipline">本部 PC の状況を読めませんでした（${esc(IP.err)}） <button class="btn" onclick="ipRetry_()">もう一度読む</button></div>`;
+  else if(IP.err && st) h+=`<div class="ipline lb">いまは読み直せませんでした（${esc(IP.err)}）。30 秒後にもう一度読みます。</div>`;
   return h;
 }
 /* アップロードのボタンのすぐ下: 自分が上げた分の段 */
@@ -1838,7 +1878,8 @@ const GUIDE_FIGS={
   "flow-switch":{ kind:"flow", ui:[["btn","ログアウト"],["primary","Google でログイン"],["acct","使うアカウント"],["chip","（選んだアカウント）"]] },
   "cards-charts":{ kind:"cards", ui:[["sw","#1f77b4,#ff7f0e|#d62728"],["sw","#d62728,#C71585|#FFAB00"],["sw","#1f77b4,#ff7f0e,#bcbd22,#2ca02c,#9467bd"],["sw","#ff7f0e,#1f77b4|"],["sw","#1f77b4,#2ca02c|"]] },
   "cards-period":{ kind:"cards", ui:[["span","24"],["span","12"],["span","ytd"],["btn","基準月 ▾"]] },
-  "flow-upload":{ kind:"flow", ui:[["primary","選んだファイルをアップロード"],["clock",""],["spin",""],["chip","データ更新: 2026-11-12 09:24"]] }
+  "flow-upload":{ kind:"flow", ui:[["primary","選んだファイルをアップロード"],["clock",""],["spin",""],["chip","データ更新: 2026-11-12 09:24"]] },
+  "flow-live":{ kind:"flow", ui:[["chip","転記の本 2026.8（使う）"],["clock",""],["spin",""],["chip","データ更新: 2026-12-10 14:05（転記の本 2026.8）"]] }
 };
 function gUi_(kind, v){
   switch(kind){
@@ -1986,6 +2027,7 @@ function renderGuide_(g, key){
       if(items.length){ const ul=gEl("ul","gnotes"); items.forEach(t=>ul.append(gEl("li","",t))); sec.append(ul); }
       body.append(sec);
     });
+    body.append(gEl("p","ai-credit","生成物の作成にAIを利用しています。"));
     wrap.append(nav, body); card.append(wrap);
     body.addEventListener("scroll", gSpy_, {passive:true});
     ["wheel","touchstart","keydown","mousedown"].forEach(ev=>body.addEventListener(ev,()=>{ _gForce=null; if(_gAnim){ cancelAnimationFrame(_gAnim); _gAnim=null; } },{passive:true}));   // 自分で送ったら、滑らせるのをやめて現在地を追う

@@ -215,7 +215,7 @@
 <body>
 <header>
   <span class="logo">AC</span>
-  <div><h1>部門損益 可視化 <span class="sub">DeptProfit・build soneki-web-2026-12-10a<span id="apiBuild"></span></span></h1></div>
+  <div><h1>部門損益 可視化 <span class="sub">DeptProfit・build soneki-web-2026-12-10b<span id="apiBuild"></span></span></h1></div>
   <span class="user" id="user"></span>
   <button class="btn ghelp" onclick="openGuide()" title="部門損益利用ガイド（このシステムの使い方）"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M2 3h5a2 2 0 0 1 2 2v9a1.5 1.5 0 0 0-1.5-1.5H2zM14 3H9a2 2 0 0 0-2 2v9a1.5 1.5 0 0 1 1.5-1.5H14z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>利用ガイド</button>
 </header>
@@ -1365,9 +1365,8 @@ function renderDataManage_(){
     `<button class="btn" style="margin-left:auto" onclick="backToViz_()">← 可視化へ戻る</button></div>`+
     `<div class="dmcard">`+
     `<div class="ipnow" id="dmNow" aria-live="polite"></div>`+
-    `<p class="lb">Excel を本部 PC へ送ります。アップロードすると、ふつう 10 分ほどで分析の画面に出ます（アップロードのボタンのすぐ下に、進み具合が出ます）。</p>`+
-    dmZone_("loss","① 損益実績Excel（部門損益検討表）","当年度の数は、部門損益転記から自動で入ります（ここで上げる必要はありません）。前の年度の数を直すときだけ使います。上げた1冊に入っている前の年度の月が、その中身に入れ替わります。")+
-    dmZone_("budget","② 年度予算Excel（例: 2025年度予算（北関東）.xlsx）","エリア別の年度予算。")+
+    `<p class="lb">年度予算の Excel を本部 PC へ送ります。アップロードすると、ふつう 10 分ほどで分析の画面に出ます（アップロードのボタンのすぐ下に、進み具合が出ます）。</p>`+
+    dmZone_("budget","年度予算Excel（例: 2025年度予算（北関東）.xlsx）","エリア別の年度予算。")+
     `<div style="margin-top:14px"><button class="btn primary" id="dmUpBtn" onclick="dmUpload_()">選択したファイルをアップロード</button> <span id="dmMsg" class="lb"></span></div>`+
     `<div class="iptrack" id="dmTrack" aria-live="polite"></div>`+
     (IS_GAS?"":`<p class="lb" style="color:#b45309;margin-top:10px">※ ローカル開発ではアップロードは無効（本番=GAS接続時に有効）。UI確認用です。</p>`)+
@@ -1388,7 +1387,7 @@ function dmPick_(type,input){
   input.value=""; dmRenderQ_();
 }
 function dmRenderQ_(){
-  ["loss","budget"].forEach(type=>{
+  ["budget"].forEach(type=>{
     const host=$("dmq_"+type); if(!host) return;
     const items=S.upQ.filter(x=>x.type===type);
     host.innerHTML=items.length?items.map((x,i)=>`<div class="uprow"><span class="st">${x.done?"✅":"📄"}</span><span>${esc(x.name)}</span><span class="x" onclick="dmDel_('${type}',${i})">✕</span></div>`).join(""):`<div class="uprow" style="color:#94a3b8">（未選択）</div>`;

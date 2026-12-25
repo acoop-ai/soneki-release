@@ -8,7 +8,7 @@
 <title>部門損益 可視化</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <!-- 待ちのハチ（共通の部品 _共通\ミツバチ の写し。make_copies.py が書く・手で直さない。画面の css より先） -->
-<link rel="stylesheet" href="mitsubachi.css?v=0.4.1">
+<link rel="stylesheet" href="mitsubachi.css?v=0.5.1">
 <style>
   :root{ --border:#e2e8f0; --muted:#64748b; --fg:#0f172a; --sky50:#f0f9ff; --sky100:#e0f2fe; --sky700:#0369a1; --sky800:#075985; --amber:#b45309;
          /* 待ちのハチの色は、この画面の言葉を借りる */
@@ -217,7 +217,7 @@
 <body>
 <header>
   <span class="logo">AC</span>
-  <div><h1>部門損益 可視化 <span class="sub">DeptProfit・build soneki-web-2026-12-18a<span id="apiBuild"></span></span></h1></div>
+  <div><h1>部門損益 可視化 <span class="sub">DeptProfit・build soneki-web-2026-12-24a<span id="apiBuild"></span></span></h1></div>
   <span class="user" id="user"></span>
   <button class="btn ghelp" onclick="openGuide()" title="部門損益利用ガイド（このシステムの使い方）"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M2 3h5a2 2 0 0 1 2 2v9a1.5 1.5 0 0 0-1.5-1.5H2zM14 3H9a2 2 0 0 0-2 2v9a1.5 1.5 0 0 1 1.5-1.5H14z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>利用ガイド</button>
 </header>
@@ -226,7 +226,7 @@
 <p class="ai-credit">生成物の作成にAIを利用しています。</p>
 </div>
 <!-- 待ちのハチの部品。画面の台本（下）が開いてすぐ使うので、defer を付けずに先に読む -->
-<script src="mitsubachi.js?v=0.4.1"></script>
+<script src="mitsubachi.js?v=0.5.1"></script>
 
 <script>
 "use strict";
